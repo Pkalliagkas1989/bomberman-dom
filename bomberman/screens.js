@@ -157,12 +157,17 @@ export function LobbyScreen({ uiState, lobbyState, onToggleReady, onReconnect, o
   const localPlayer = lobbyState.players.find(player => player.isLocal) || null;
   const readyButtonDisabled = !localPlayer
     || uiState.connectionState !== "connected"
-    || lobbyState.status === "in_game"
-    || lobbyState.status === "match_over";
+    || lobbyState.status !== "ready_check";
   const countdownText = formatDuration(lobbyState.countdownSeconds);
   const readySummary = lobbyState.playerCount > 0
     ? `${lobbyState.readyCount} / ${lobbyState.playerCount}`
     : "0 / 0";
+  const countdownLabel = lobbyState.status === "ready_check" ? "Launch In" : "Ready Check";
+  const readyNote = lobbyState.status === "ready_check"
+    ? "Ready up during the 10 second countdown. Everyone ready launches immediately."
+    : lobbyState.status === "waiting_for_countdown"
+      ? "Ready check unlocks when the 20 second lobby window expires or the room fills to four players."
+      : `Ready check opens at ${lobbyState.minimumPlayers} players.`;
 
   return screenShell(
     "screen-grid-layout",
@@ -174,13 +179,13 @@ export function LobbyScreen({ uiState, lobbyState, onToggleReady, onReconnect, o
       createElement(
         "p",
         { class: "hero-copy" },
-        `${uiState.nickname} is locked into the room. When everyone marks ready the round starts immediately. Otherwise the server launches it after 1:30.`
+        `${uiState.nickname} is locked into the room. The lobby waits up to 20 seconds for more players, then runs a 10 second ready countdown. Filling the room to four players starts that countdown immediately.`
       ),
       createElement(
         "div",
         { class: "feature-strip feature-strip-compact" },
-        infoPill("Launch", "All Ready"),
-        infoPill("Fallback", "1:30"),
+        infoPill("Lobby Wait", "0:20"),
+        infoPill("Ready Check", "0:10"),
         infoPill("Chat", "Live")
       ),
       createElement("div", { class: "inline-meta" }, createElement("span", { class: "status-chip" }, uiState.connectionState)),
@@ -190,7 +195,7 @@ export function LobbyScreen({ uiState, lobbyState, onToggleReady, onReconnect, o
         createElement("div", { class: "lobby-stat" }, createElement("span", { class: "slot-label" }, "Players"), createElement("strong", { class: "slot-name" }, `${lobbyState.playerCount} / ${lobbyState.roomCapacity}`)),
         createElement("div", { class: "lobby-stat" }, createElement("span", { class: "slot-label" }, "Status"), createElement("strong", { class: "slot-name" }, lobbyState.status.replace(/_/g, " "))),
         createElement("div", { class: "lobby-stat" }, createElement("span", { class: "slot-label" }, "Ready"), createElement("strong", { class: "slot-name" }, readySummary)),
-        createElement("div", { class: "lobby-stat" }, createElement("span", { class: "slot-label" }, "Auto Start"), createElement("strong", { class: "slot-name" }, countdownText))
+        createElement("div", { class: "lobby-stat" }, createElement("span", { class: "slot-label" }, countdownLabel), createElement("strong", { class: "slot-name" }, countdownText))
       ),
       createElement("p", { class: "muted" }, lobbyState.roomStatusText),
       createElement(
@@ -209,9 +214,7 @@ export function LobbyScreen({ uiState, lobbyState, onToggleReady, onReconnect, o
         createElement(
           "span",
           { class: "muted ready-note" },
-          lobbyState.playerCount >= lobbyState.minimumPlayers
-            ? "Everyone ready launches instantly."
-            : `Ready check opens at ${lobbyState.minimumPlayers} players.`
+          readyNote
         )
       ),
       createElement(

@@ -8,7 +8,12 @@ import { createSocketClient } from "./helpers/socketHarness.mjs";
 test("websocket server syncs ready check, chat, gameplay, debug stats, and disconnect win flow", async () => {
   const runtime = createBombermanServer({
     port: 0,
+    lobbyTickMs: 25,
     debugTickMs: 120,
+    roomOptions: {
+      waitForReadyCheckMs: 80,
+      readyCountdownMs: 120
+    },
     silent: true
   });
   const url = `ws://127.0.0.1:${runtime.getPort()}`;
@@ -34,10 +39,16 @@ test("websocket server syncs ready check, chat, gameplay, debug stats, and disco
       message => message.type === MESSAGE_TYPES.LOBBY_STATE && message.payload.playerCount === 2
     );
 
-    assert.equal(alphaLobby.payload.status, "ready_check");
+    assert.equal(alphaLobby.payload.status, "waiting_for_countdown");
     assert.equal(alphaLobby.payload.readyCount, 0);
     assert.equal(bravoLobby.payload.players.length, 2);
-    assert.equal(bravoLobby.payload.countdownSeconds, 90);
+    assert.equal(bravoLobby.payload.countdownSeconds, 1);
+
+    const readyCheckLobby = await alpha.waitFor(
+      message => message.type === MESSAGE_TYPES.LOBBY_STATE && message.payload.status === "ready_check",
+      1500
+    );
+    assert.equal(readyCheckLobby.payload.countdownSeconds, 1);
 
     alpha.send({
       type: MESSAGE_TYPES.SET_READY,

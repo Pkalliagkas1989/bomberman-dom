@@ -51,12 +51,13 @@ function buildSafeZoneKeys(width, height) {
   ]);
 }
 
-function shouldPlaceBrick(x, y) {
-  return ((x * 17 + y * 31 + x * y * 13) % 100) < 34;
+function shouldPlaceBrick(random = Math.random) {
+  return random() < 0.34;
 }
 
-export function createBoard(width = BOARD_WIDTH, height = BOARD_HEIGHT) {
+export function createBoard(width = BOARD_WIDTH, height = BOARD_HEIGHT, random = Math.random) {
   const safeZones = buildSafeZoneKeys(width, height);
+  const randomFn = typeof random === "function" ? random : Math.random;
   const board = [];
 
   for (let y = 0; y < height; y += 1) {
@@ -76,7 +77,7 @@ export function createBoard(width = BOARD_WIDTH, height = BOARD_HEIGHT) {
         continue;
       }
 
-      row.push(shouldPlaceBrick(x, y) ? TILE_BRICK : TILE_FLOOR);
+      row.push(shouldPlaceBrick(randomFn) ? TILE_BRICK : TILE_FLOOR);
     }
 
     board.push(row);

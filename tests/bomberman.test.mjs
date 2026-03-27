@@ -23,6 +23,14 @@ test("createBoard keeps player and enemy spawn lanes open", () => {
   assert.equal(board[board.length - 2][board[0].length - 2], TILE_FLOOR);
 });
 
+test("createBoard uses the provided random source for destructible blocks", () => {
+  const denseBoard = createBoard(7, 7, () => 0.1);
+  const sparseBoard = createBoard(7, 7, () => 0.9);
+
+  assert.equal(denseBoard[1][3], TILE_BRICK);
+  assert.equal(sparseBoard[1][3], TILE_FLOOR);
+});
+
 test("collectExplosionTiles stops at bricks and walls", () => {
   const board = [
     [TILE_WALL, TILE_WALL, TILE_WALL, TILE_WALL, TILE_WALL],

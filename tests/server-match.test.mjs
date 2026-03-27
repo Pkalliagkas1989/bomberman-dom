@@ -96,6 +96,8 @@ test("destroyed bricks can spawn power-ups", () => {
   alpha.respawnProtectionMs = 0;
   board[1][2] = TILE_FLOOR;
   board[1][3] = TILE_BRICK;
+  board[2][1] = TILE_FLOOR;
+  board[3][1] = TILE_FLOOR;
   match.state.board = board;
 
   match.queueBombPlacement("a");

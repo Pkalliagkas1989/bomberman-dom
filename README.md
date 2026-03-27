@@ -66,7 +66,7 @@ npm run stress
 
 - Hash-routed nickname, lobby, match, and result screens
 - Server-authoritative multiplayer gameplay over WebSockets
-- Ready-check lobby flow with 90 second fallback start
+- Lobby flow with a 20 second fill window and a 10 second ready countdown
 - Lives, bombs, flames, speed power-ups, and winner resolution
 - Layered DOM rendering with a static board and isolated hot paths
 - Diagnostics overlay and performance/stress tooling

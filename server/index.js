@@ -76,7 +76,8 @@ export function createBombermanServer({
   lobbyTickMs = DEFAULT_LOBBY_TICK_MS,
   gameTickMs = DEFAULT_GAME_TICK_MS,
   debugTickMs = DEFAULT_DEBUG_TICK_MS,
-  roomManager = new RoomManager(),
+  roomOptions = {},
+  roomManager = new RoomManager({ roomOptions }),
   silent = false
 } = {}) {
   const server = new WebSocketServer({ port });

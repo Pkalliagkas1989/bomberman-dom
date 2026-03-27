@@ -192,7 +192,7 @@ export class ServerMatch {
       height: BOARD_HEIGHT,
       phase: "playing",
       elapsedMs: 0,
-      board: createBoard(),
+      board: createBoard(BOARD_WIDTH, BOARD_HEIGHT, this.random),
       players: createInitialPlayers(players || []),
       bombs: [],
       explosions: [],

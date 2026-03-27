@@ -2,7 +2,8 @@ import { ServerMatch } from "../game/serverMatch.js";
 
 const MAX_PLAYERS = 4;
 const MIN_PLAYERS = 2;
-const READY_CHECK_TIMEOUT_MS = 90_000;
+const WAIT_FOR_READY_CHECK_MS = 20_000;
+const READY_COUNTDOWN_MS = 10_000;
 const MATCH_OVER_HOLD_MS = 6_000;
 
 function clampNickname(input) {
@@ -23,16 +24,34 @@ function createSnapshotPlayers(players) {
 }
 
 export class GameRoom {
-  constructor({ roomId = "main", now = defaultClock } = {}) {
+  constructor({
+    roomId = "main",
+    now = defaultClock,
+    waitForReadyCheckMs = WAIT_FOR_READY_CHECK_MS,
+    readyCountdownMs = READY_COUNTDOWN_MS
+  } = {}) {
     this.roomId = roomId;
     this.now = now;
+    this.waitForReadyCheckMs = Number.isFinite(waitForReadyCheckMs)
+      ? Math.max(0, waitForReadyCheckMs)
+      : WAIT_FOR_READY_CHECK_MS;
+    this.readyCountdownMs = Number.isFinite(readyCountdownMs)
+      ? Math.max(0, readyCountdownMs)
+      : READY_COUNTDOWN_MS;
     this.players = new Map();
+    this.minimumPlayersReachedAtMs = null;
     this.readyDeadlineAtMs = null;
     this.matchStartedAtMs = null;
     this.matchEndedAtMs = null;
     this.match = null;
     this.pendingMatchEnded = false;
     this.chatSequence = 0;
+  }
+
+  clearReadyStates() {
+    this.players.forEach(player => {
+      player.ready = false;
+    });
   }
 
   addPlayer({ id, nickname }) {
@@ -102,6 +121,7 @@ export class GameRoom {
     this.reassignSlots();
 
     if (this.players.size === 0) {
+      this.minimumPlayersReachedAtMs = null;
       this.readyDeadlineAtMs = null;
       this.matchStartedAtMs = null;
       this.matchEndedAtMs = null;
@@ -176,6 +196,7 @@ export class GameRoom {
     this.matchStartedAtMs = now;
     this.matchEndedAtMs = null;
     this.pendingMatchEnded = false;
+    this.minimumPlayersReachedAtMs = null;
     this.readyDeadlineAtMs = null;
     return this.match;
   }
@@ -185,12 +206,11 @@ export class GameRoom {
     this.matchStartedAtMs = null;
     this.matchEndedAtMs = null;
     this.pendingMatchEnded = false;
-    this.players.forEach(player => {
-      player.ready = false;
-    });
-    this.readyDeadlineAtMs = this.players.size >= MIN_PLAYERS
-      ? now + READY_CHECK_TIMEOUT_MS
+    this.clearReadyStates();
+    this.minimumPlayersReachedAtMs = this.players.size >= MIN_PLAYERS
+      ? now
       : null;
+    this.readyDeadlineAtMs = null;
   }
 
   consumeMatchEnded() {
@@ -233,6 +253,13 @@ export class GameRoom {
       return {
         ok: false,
         error: "Match already started."
+      };
+    }
+
+    if (this.readyDeadlineAtMs === null) {
+      return {
+        ok: false,
+        error: "Ready check is not active yet."
       };
     }
 
@@ -312,6 +339,7 @@ export class GameRoom {
 
   updateState(now = this.now()) {
     if (this.players.size === 0) {
+      this.minimumPlayersReachedAtMs = null;
       this.readyDeadlineAtMs = null;
       this.matchStartedAtMs = null;
       this.matchEndedAtMs = null;
@@ -324,6 +352,7 @@ export class GameRoom {
     }
 
     const playerCount = this.players.size;
+    const previousMinimumPlayersReachedAtMs = this.minimumPlayersReachedAtMs;
     const previousReadyDeadline = this.readyDeadlineAtMs;
 
     if (this.match !== null) {
@@ -348,18 +377,34 @@ export class GameRoom {
     }
 
     if (playerCount < MIN_PLAYERS) {
+      const hadReadyPlayers = [...this.players.values()].some(player => player.ready === true);
+      if (hadReadyPlayers) {
+        this.clearReadyStates();
+      }
+      this.minimumPlayersReachedAtMs = null;
       this.readyDeadlineAtMs = null;
       return {
-        changed: previousReadyDeadline !== this.readyDeadlineAtMs,
+        changed: previousMinimumPlayersReachedAtMs !== this.minimumPlayersReachedAtMs
+          || previousReadyDeadline !== this.readyDeadlineAtMs
+          || hadReadyPlayers,
         matchStarted: false
       };
     }
 
-    if (this.readyDeadlineAtMs === null) {
-      this.readyDeadlineAtMs = now + READY_CHECK_TIMEOUT_MS;
+    if (this.minimumPlayersReachedAtMs === null) {
+      this.minimumPlayersReachedAtMs = now;
     }
 
-    if (this.areAllPlayersReady() || now >= this.readyDeadlineAtMs) {
+    if (this.readyDeadlineAtMs === null) {
+      const roomFilled = playerCount === MAX_PLAYERS;
+      const waitedLongEnough = now - this.minimumPlayersReachedAtMs >= this.waitForReadyCheckMs;
+
+      if (roomFilled || waitedLongEnough) {
+        this.readyDeadlineAtMs = now + this.readyCountdownMs;
+      }
+    }
+
+    if (this.readyDeadlineAtMs !== null && (this.areAllPlayersReady() || now >= this.readyDeadlineAtMs)) {
       this.startMatch(now);
       return {
         changed: true,
@@ -368,7 +413,8 @@ export class GameRoom {
     }
 
     return {
-      changed: previousReadyDeadline !== this.readyDeadlineAtMs,
+      changed: previousMinimumPlayersReachedAtMs !== this.minimumPlayersReachedAtMs
+        || previousReadyDeadline !== this.readyDeadlineAtMs,
       matchStarted: false
     };
   }
@@ -413,15 +459,27 @@ export class GameRoom {
       };
     }
 
+    if (this.readyDeadlineAtMs === null) {
+      const readyWindowOpensAtMs = (this.minimumPlayersReachedAtMs ?? now) + this.waitForReadyCheckMs;
+      const remainingSeconds = Math.max(0, Math.ceil((readyWindowOpensAtMs - now) / 1000));
+      const openSlots = MAX_PLAYERS - this.players.size;
+
+      return {
+        status: "waiting_for_countdown",
+        countdownSeconds: remainingSeconds,
+        roomStatusText: openSlots > 0
+          ? `${this.players.size}/${MAX_PLAYERS} players in room. Ready check opens in ${remainingSeconds}s unless the room fills sooner.`
+          : "Room is full. Ready check opens shortly."
+      };
+    }
+
     const readyCount = this.getReadyCount();
-    const remainingSeconds = this.readyDeadlineAtMs === null
-      ? Math.ceil(READY_CHECK_TIMEOUT_MS / 1000)
-      : Math.max(0, Math.ceil((this.readyDeadlineAtMs - now) / 1000));
+    const remainingSeconds = Math.max(0, Math.ceil((this.readyDeadlineAtMs - now) / 1000));
 
     return {
       status: "ready_check",
       countdownSeconds: remainingSeconds,
-      roomStatusText: `${readyCount}/${this.players.size} players ready. Match auto-starts in ${remainingSeconds}s unless everyone readies up first.`
+      roomStatusText: `${readyCount}/${this.players.size} players ready. Match launches in ${remainingSeconds}s, or immediately if everyone is ready.`
     };
   }
 }
@@ -429,6 +487,7 @@ export class GameRoom {
 export const ROOM_CONSTANTS = {
   MAX_PLAYERS,
   MIN_PLAYERS,
-  READY_CHECK_TIMEOUT_MS,
+  WAIT_FOR_READY_CHECK_MS,
+  READY_COUNTDOWN_MS,
   MATCH_OVER_HOLD_MS
 };
