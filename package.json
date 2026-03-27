@@ -1,0 +1,14 @@
+{
+  "name": "bomberman-dom",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/framework.test.mjs tests/bomberman.test.mjs tests/lobby-room.test.mjs tests/server-match.test.mjs tests/server-integration.test.mjs tests/server-stress.test.mjs",
+    "test:stress": "node --test tests/server-integration.test.mjs tests/server-stress.test.mjs",
+    "stress": "node scripts/stress-multiplayer.mjs",
+    "server": "node server/index.js"
+  },
+  "dependencies": {
+    "ws": "^8.20.0"
+  }
+}
