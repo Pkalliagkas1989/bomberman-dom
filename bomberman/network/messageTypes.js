@@ -1,0 +1,31 @@
+export const MESSAGE_TYPES = {
+  JOIN_ROOM: "join_room",
+  SET_READY: "set_ready",
+  LOBBY_STATE: "lobby_state",
+  MATCH_STARTED: "match_started",
+  INPUT: "input",
+  PLACE_BOMB: "place_bomb",
+  GAME_STATE: "game_state",
+  MATCH_ENDED: "match_ended",
+  DEBUG_STATS: "debug_stats",
+  CHAT_MESSAGE: "chat_message",
+  ERROR: "error"
+};
+
+export const CLIENT_MESSAGE_TYPES = new Set([
+  MESSAGE_TYPES.JOIN_ROOM,
+  MESSAGE_TYPES.SET_READY,
+  MESSAGE_TYPES.INPUT,
+  MESSAGE_TYPES.PLACE_BOMB,
+  MESSAGE_TYPES.CHAT_MESSAGE
+]);
+
+export const SERVER_MESSAGE_TYPES = new Set([
+  MESSAGE_TYPES.LOBBY_STATE,
+  MESSAGE_TYPES.MATCH_STARTED,
+  MESSAGE_TYPES.GAME_STATE,
+  MESSAGE_TYPES.MATCH_ENDED,
+  MESSAGE_TYPES.DEBUG_STATS,
+  MESSAGE_TYPES.CHAT_MESSAGE,
+  MESSAGE_TYPES.ERROR
+]);

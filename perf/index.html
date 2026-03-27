@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Framework Perf Harness</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: "Courier New", Courier, monospace;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+
+      .panel {
+        max-width: 960px;
+        margin: 0 auto;
+        display: grid;
+        gap: 16px;
+      }
+
+      .card {
+        background: #111827;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 12px;
+      }
+
+      .headline {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .title {
+        margin: 0;
+        font-size: 20px;
+      }
+
+      .controls {
+        display: flex;
+        gap: 8px;
+      }
+
+      .btn {
+        border: 1px solid #475569;
+        background: #1e293b;
+        color: #e2e8f0;
+        border-radius: 6px;
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+
+      .btn:hover {
+        background: #334155;
+      }
+
+      .btn[disabled] {
+        cursor: not-allowed;
+        opacity: 0.45;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 8px;
+      }
+
+      .stat {
+        background: #0b1220;
+        border: 1px solid #1f2937;
+        border-radius: 8px;
+        padding: 8px;
+      }
+
+      .stat-label {
+        color: #94a3b8;
+        font-size: 12px;
+        margin-bottom: 2px;
+      }
+
+      .stat-value {
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(15, 24px);
+        grid-template-rows: repeat(11, 24px);
+        gap: 1px;
+        justify-content: center;
+      }
+
+      .cell {
+        width: 24px;
+        height: 24px;
+        border-radius: 3px;
+        box-sizing: border-box;
+      }
+
+      .tile-wall {
+        background: #334155;
+      }
+
+      .tile-brick {
+        background: #7c2d12;
+      }
+
+      .tile-floor {
+        background: #1f2937;
+      }
+
+      .bomb {
+        border: 2px solid #f59e0b;
+      }
+
+      .explosion {
+        background: #f97316;
+      }
+
+      .player-1 {
+        box-shadow: inset 0 0 0 2px #22d3ee;
+      }
+
+      .player-2 {
+        box-shadow: inset 0 0 0 2px #f43f5e;
+      }
+
+      .player-3 {
+        box-shadow: inset 0 0 0 2px #4ade80;
+      }
+
+      .player-4 {
+        box-shadow: inset 0 0 0 2px #facc15;
+      }
+
+      .result-pass {
+        color: #22c55e;
+      }
+
+      .result-fail {
+        color: #ef4444;
+      }
+
+      .mono {
+        font-family: inherit;
+        color: #93c5fd;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./harness.js"></script>
+  </body>
+</html>
