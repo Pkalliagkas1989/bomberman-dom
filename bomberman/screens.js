@@ -256,7 +256,12 @@ export function LobbyScreen({ uiState, lobbyState, onToggleReady, onReconnect, o
 
 export function GameScreen({ uiState, onLeaveRoom }) {
   return screenShell(
-    "screen-grid-layout",
+    "screen-grid-layout screen-grid-layout-game screen-shell-game",
+    createElement(
+      "aside",
+      { class: "screen-sidebar screen-sidebar-chat" },
+      createElement("div", { id: SHARED_CHAT_ROOT_ID })
+    ),
     createElement(
       "section",
       { class: "panel-card stage-panel" },
@@ -304,10 +309,9 @@ export function GameScreen({ uiState, onLeaveRoom }) {
     ),
     createElement(
       "aside",
-      { class: "screen-sidebar" },
+      { class: "screen-sidebar screen-sidebar-hud" },
       createElement("div", { id: GAME_HUD_ROOT_ID }),
-      createElement("div", { id: GAME_DEBUG_ROOT_ID }),
-      createElement("div", { id: SHARED_CHAT_ROOT_ID })
+      createElement("div", { id: GAME_DEBUG_ROOT_ID })
     )
   );
 }
