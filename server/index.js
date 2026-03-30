@@ -1,3 +1,7 @@
+import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
+import { dirname, extname, normalize, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 import { MESSAGE_TYPES } from "../bomberman/network/messageTypes.js";
@@ -13,11 +17,157 @@ import {
   parseIncomingMessage
 } from "./ws/protocol.js";
 
-const DEFAULT_PORT = Number(process.env.BOMBERMAN_WS_PORT || 8081);
+const DEFAULT_PORT = Number(process.env.BOMBERMAN_PORT || process.env.BOMBERMAN_WS_PORT || 8081);
 const DEFAULT_ROOM_ID = "main";
 const DEFAULT_LOBBY_TICK_MS = 1000;
 const DEFAULT_GAME_TICK_MS = 80;
 const DEFAULT_DEBUG_TICK_MS = 1000;
+const DEFAULT_STATIC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const WS_PATH = "/ws";
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".map": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8"
+};
+
+function applySecurityHeaders(response) {
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+  response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  response.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  response.setHeader("Content-Security-Policy", [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self' ws: wss:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'"
+  ].join("; "));
+}
+
+function getStaticPathFromRequest(requestPathname) {
+  let pathname = requestPathname;
+
+  if (pathname === "/") {
+    pathname = "/index.html";
+  } else if (pathname.endsWith("/")) {
+    pathname = `${pathname}index.html`;
+  }
+
+  try {
+    const decodedPathname = decodeURIComponent(pathname);
+    return normalize(decodedPathname).replace(/^[/\\]+/, "");
+  } catch {
+    return null;
+  }
+}
+
+function resolveStaticFilePath(staticRoot, requestPathname) {
+  const relativePath = getStaticPathFromRequest(requestPathname);
+  if (!relativePath) {
+    return null;
+  }
+
+  const absolutePath = resolve(staticRoot, relativePath);
+  const normalizedRoot = resolve(staticRoot);
+  const rootPrefix = `${normalizedRoot}${sep}`;
+
+  if (absolutePath !== normalizedRoot && !absolutePath.startsWith(rootPrefix)) {
+    return null;
+  }
+
+  return absolutePath;
+}
+
+function getMimeType(filePath) {
+  return MIME_TYPES[extname(filePath).toLowerCase()] || "application/octet-stream";
+}
+
+function sendHttpError(response, statusCode, message) {
+  applySecurityHeaders(response);
+  response.statusCode = statusCode;
+  response.setHeader("Content-Type", "text/plain; charset=utf-8");
+  response.end(message);
+}
+
+async function handleStaticRequest(request, response, { staticRoot }) {
+  const method = request.method || "GET";
+  if (method !== "GET" && method !== "HEAD") {
+    sendHttpError(response, 405, "Method Not Allowed");
+    return;
+  }
+
+  const requestUrl = new URL(request.url || "/", "http://localhost");
+  if (requestUrl.pathname === WS_PATH) {
+    sendHttpError(response, 426, "Upgrade Required");
+    return;
+  }
+
+  const filePath = resolveStaticFilePath(staticRoot, requestUrl.pathname);
+  if (!filePath) {
+    sendHttpError(response, 400, "Invalid Request Path");
+    return;
+  }
+
+  let fileStats;
+  try {
+    fileStats = await stat(filePath);
+  } catch {
+    sendHttpError(response, 404, "Not Found");
+    return;
+  }
+
+  if (!fileStats.isFile()) {
+    sendHttpError(response, 404, "Not Found");
+    return;
+  }
+
+  applySecurityHeaders(response);
+  response.statusCode = 200;
+  response.setHeader("Content-Type", getMimeType(filePath));
+  response.setHeader("Content-Length", String(fileStats.size));
+  response.setHeader("Cache-Control", requestUrl.pathname.endsWith(".html")
+    ? "no-store"
+    : "public, max-age=3600");
+
+  if (method === "HEAD") {
+    response.end();
+    return;
+  }
+
+  const stream = createReadStream(filePath);
+  stream.on("error", () => {
+    if (!response.headersSent) {
+      sendHttpError(response, 500, "Internal Server Error");
+      return;
+    }
+
+    response.destroy();
+  });
+  stream.pipe(response);
+}
+
+function isAllowedUpgradePath(pathname) {
+  return pathname === "/" || pathname === WS_PATH;
+}
 
 function countBytes(value) {
   return Buffer.byteLength(typeof value === "string" ? value : JSON.stringify(value));
@@ -72,6 +222,7 @@ function createMetricsState() {
 
 export function createBombermanServer({
   port = DEFAULT_PORT,
+  staticRoot = DEFAULT_STATIC_ROOT,
   roomId = DEFAULT_ROOM_ID,
   lobbyTickMs = DEFAULT_LOBBY_TICK_MS,
   gameTickMs = DEFAULT_GAME_TICK_MS,
@@ -80,7 +231,25 @@ export function createBombermanServer({
   roomManager = new RoomManager({ roomOptions }),
   silent = false
 } = {}) {
-  const server = new WebSocketServer({ port });
+  const httpServer = createHttpServer((request, response) => {
+    void handleStaticRequest(request, response, { staticRoot });
+  });
+  const server = new WebSocketServer({ noServer: true });
+
+  httpServer.on("upgrade", (request, socket, head) => {
+    const requestUrl = new URL(request.url || "/", "http://localhost");
+    if (!isAllowedUpgradePath(requestUrl.pathname)) {
+      socket.write("HTTP/1.1 404 Not Found\\r\\n\\r\\n");
+      socket.destroy();
+      return;
+    }
+
+    server.handleUpgrade(request, socket, head, upgradedSocket => {
+      server.emit("connection", upgradedSocket, request);
+    });
+  });
+
+  httpServer.listen(port);
   const clients = new Map();
   const metrics = createMetricsState();
   let clientSequence = 0;
@@ -496,9 +665,9 @@ export function createBombermanServer({
   });
 
   if (!silent) {
-    const address = server.address();
+    const address = httpServer.address();
     const resolvedPort = typeof address === "object" && address ? address.port : port;
-    console.log(`Bomberman lobby server listening on ws://localhost:${resolvedPort}`);
+    console.log(`Bomberman server listening on http://localhost:${resolvedPort} (WebSocket at ws://localhost:${resolvedPort}${WS_PATH})`);
   }
 
   return {
@@ -508,7 +677,7 @@ export function createBombermanServer({
       return metrics.lastSnapshot;
     },
     getPort() {
-      const address = server.address();
+      const address = httpServer.address();
       if (typeof address === "object" && address) {
         return address.port;
       }
@@ -518,8 +687,17 @@ export function createBombermanServer({
     forceStartMatch,
     close() {
       return new Promise(resolve => {
+        function closeHttpServer() {
+          if (!httpServer.listening) {
+            resolve();
+            return;
+          }
+
+          httpServer.close(() => resolve());
+        }
+
         if (server.clients.size === 0) {
-          server.close(() => resolve());
+          server.close(() => closeHttpServer());
           return;
         }
 
@@ -528,7 +706,7 @@ export function createBombermanServer({
           socket.once("close", () => {
             pendingClients -= 1;
             if (pendingClients === 0) {
-              server.close(() => resolve());
+              server.close(() => closeHttpServer());
             }
           });
           socket.close(1001, "server closing");

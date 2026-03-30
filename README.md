@@ -93,22 +93,18 @@ Install dependencies once:
 npm install
 ```
 
-Start the WebSocket server:
+Start the app server (static files + WebSocket):
 
 ```bash
 npm run server
 ```
 
-In a second terminal, start a static file server:
-
-```bash
-python3 -m http.server 8000
-```
-
 Open:
 
-- `http://localhost:8000/` for the game
-- `http://localhost:8000/perf/` for the performance harness
+- `http://localhost:8081/` for the game
+- `http://localhost:8081/perf/` for the performance harness
+
+Optional: set `BOMBERMAN_PORT` to change the default port.
 
 ## Tests
 

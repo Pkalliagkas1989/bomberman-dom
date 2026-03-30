@@ -2,9 +2,16 @@ import { createSocketChannel } from "../../framework/framework.js";
 import { MESSAGE_TYPES } from "./messageTypes.js";
 
 function resolveSocketUrl() {
-  const { protocol, hostname } = window.location;
+  const configuredUrl = typeof window.__BOMBERMAN_WS_URL__ === "string"
+    ? window.__BOMBERMAN_WS_URL__.trim()
+    : "";
+  if (configuredUrl) {
+    return configuredUrl;
+  }
+
+  const { protocol, host } = window.location;
   const socketProtocol = protocol === "https:" ? "wss:" : "ws:";
-  return `${socketProtocol}//${hostname || "localhost"}:8081`;
+  return `${socketProtocol}//${host || "localhost"}/ws`;
 }
 
 export function createBombermanSocketClient({ url = resolveSocketUrl() } = {}) {
