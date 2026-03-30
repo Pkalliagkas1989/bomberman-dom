@@ -14,7 +14,7 @@
   --board-gap: 5px;
   --stage-padding: 20px;
   --shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
-  --asset-ground: url("./assets/terrain/ground.png");
+  --asset-ground: url("./assets/terrain/grass.png");
   --asset-grass: url("./assets/terrain/grass.png");
   --asset-rock: url("./assets/terrain/rock.png");
   --asset-wall: url("./assets/terrain/wall.png");
@@ -678,7 +678,7 @@ input {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 42%),
     linear-gradient(180deg, transparent 62%, rgba(0, 0, 0, 0.18));
-  opacity: 0.5;
+  opacity: 0.15;
 }
 
 .tile-wall {
