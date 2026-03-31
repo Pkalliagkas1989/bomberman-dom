@@ -522,6 +522,27 @@ input {
   letter-spacing: 0.12em;
 }
 
+.hud-stat-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-stat-icon {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+}
+
+.hud-stat-icon .sprite-powerup {
+  inset: 0;
+}
+
+.hud-stat-icon .sprite-powerup-flames {
+  inset: 4%;
+}
+
 .slot-status-row {
   display: flex;
   align-items: center;

@@ -188,11 +188,28 @@ function ItemLayerView(gameState) {
   return createElement("div", { class: "board-grid board-layer board-layer-overlay board-layer-items" }, ...items);
 }
 
-function HudCard(label, value, fieldName = null) {
+function HudIcon(iconClass) {
+  return createElement(
+    "span",
+    { class: "hud-stat-icon", "aria-hidden": "true" },
+    tokenSprite(iconClass)
+  );
+}
+
+function HudCard(label, value, fieldName = null, iconClass = null) {
+  const labelContent = iconClass
+    ? createElement(
+      "span",
+      { class: "hud-stat-heading" },
+      HudIcon(iconClass),
+      createElement("span", { class: "hud-stat-label" }, label)
+    )
+    : createElement("span", { class: "hud-stat-label" }, label);
+
   return createElement(
     "div",
     { class: "hud-stat" },
-    createElement("span", { class: "hud-stat-label" }, label),
+    labelContent,
     createElement(
       "strong",
       fieldName
@@ -262,9 +279,24 @@ function HudView({ gameState, nickname, connectionState, onLeaveRoom }) {
       HudCard("Phase", phaseText),
       HudCard("Time", formatTime(gameState.elapsedMs), "time"),
       HudCard("Lives", localPlayer ? String(localPlayer.lives) : "-"),
-      HudCard("Bombs", localPlayer ? String(localPlayer.bombLimit) : "-"),
-      HudCard("Range", localPlayer ? String(localPlayer.blastRadius) : "-"),
-      HudCard("Speed", localPlayer ? `+${localPlayer.speedLevel || 0}` : "-"),
+      HudCard(
+        "Bombs",
+        localPlayer ? String(localPlayer.bombLimit) : "-",
+        null,
+        "sprite sprite-powerup sprite-powerup-bombs"
+      ),
+      HudCard(
+        "Range",
+        localPlayer ? String(localPlayer.blastRadius) : "-",
+        null,
+        "sprite sprite-powerup sprite-powerup-flames"
+      ),
+      HudCard(
+        "Speed",
+        localPlayer ? `+${localPlayer.speedLevel || 0}` : "-",
+        null,
+        "sprite sprite-powerup sprite-powerup-speed"
+      ),
       HudCard("Survivors", String(survivors))
     ),
     createElement(
