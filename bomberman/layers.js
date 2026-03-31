@@ -32,6 +32,10 @@ function gridCellStyle(x, y) {
   return `grid-column:${x + 1};grid-row:${y + 1};`;
 }
 
+function absoluteTokenStyle(x, y) {
+  return `--grid-x:${x};--grid-y:${y};`;
+}
+
 function spriteFramePercent(frameIndex, frameCount) {
   if (frameCount <= 1) {
     return "0%";
@@ -120,23 +124,35 @@ function playerSpriteClass(player) {
   return className;
 }
 
-function EntityLayerView(gameState) {
+function EntityLayerView(gameState, { getPlayerMotionRef } = {}) {
   const entities = [];
 
   gameState.players.forEach(player => {
+    const motionAttrs = {
+      class: "player-token-motion",
+      "data-player-id": player.id,
+      "data-facing": "front"
+    };
+
+    if (typeof getPlayerMotionRef === "function") {
+      motionAttrs.ref = getPlayerMotionRef(player.id);
+    }
+
     entities.push(
       createElement(
         "div",
         {
           key: `player-${player.id}`,
-          "data-player-id": player.id,
-          "data-facing": "front",
           class: player.isLocal
-            ? "board-token entity-token player-token is-local"
-            : "board-token entity-token player-token",
-          style: gridCellStyle(player.x, player.y)
+            ? "board-token board-token-absolute entity-token player-token-anchor is-local"
+            : "board-token board-token-absolute entity-token player-token-anchor",
+          style: absoluteTokenStyle(player.x, player.y)
         },
-        tokenSprite(playerSpriteClass(player))
+        createElement(
+          "div",
+          motionAttrs,
+          tokenSprite(playerSpriteClass(player))
+        )
       )
     );
   });
@@ -147,8 +163,8 @@ function EntityLayerView(gameState) {
         "div",
         {
           key: `bomb-${bomb.id}`,
-          class: "board-token entity-token bomb-token",
-          style: gridCellStyle(bomb.x, bomb.y)
+          class: "board-token board-token-absolute entity-token bomb-token",
+          style: absoluteTokenStyle(bomb.x, bomb.y)
         },
         tokenSprite("sprite sprite-bomb")
       )
@@ -161,15 +177,15 @@ function EntityLayerView(gameState) {
         "div",
         {
           key: `explosion-${explosion.x}-${explosion.y}`,
-          class: "board-token entity-token explosion-token",
-          style: gridCellStyle(explosion.x, explosion.y)
+          class: "board-token board-token-absolute entity-token explosion-token",
+          style: absoluteTokenStyle(explosion.x, explosion.y)
         },
         tokenSprite("sprite sprite-explosion")
       )
     );
   });
 
-  return createElement("div", { class: "board-grid board-layer board-layer-overlay board-layer-entities" }, ...entities);
+  return createElement("div", { class: "board-layer board-overlay-layer board-layer-entities" }, ...entities);
 }
 
 function ItemLayerView(gameState) {
@@ -178,14 +194,14 @@ function ItemLayerView(gameState) {
       "div",
       {
         key: powerUp.id,
-        class: "board-token item-token powerup-token",
-        style: gridCellStyle(powerUp.x, powerUp.y)
+        class: "board-token board-token-absolute item-token powerup-token",
+        style: absoluteTokenStyle(powerUp.x, powerUp.y)
       },
       tokenSprite(powerUpSpriteClass(powerUp))
     )
   ));
 
-  return createElement("div", { class: "board-grid board-layer board-layer-overlay board-layer-items" }, ...items);
+  return createElement("div", { class: "board-layer board-overlay-layer board-layer-items" }, ...items);
 }
 
 function HudIcon(iconClass) {
@@ -196,7 +212,7 @@ function HudIcon(iconClass) {
   );
 }
 
-function HudCard(label, value, fieldName = null, iconClass = null) {
+function HudCard(label, value, fieldName = null, iconClass = null, valueRef = null) {
   const labelContent = iconClass
     ? createElement(
       "span",
@@ -206,18 +222,15 @@ function HudCard(label, value, fieldName = null, iconClass = null) {
     )
     : createElement("span", { class: "hud-stat-label" }, label);
 
-  return createElement(
-    "div",
-    { class: "hud-stat" },
-    labelContent,
-    createElement(
-      "strong",
-      fieldName
-        ? { class: "hud-stat-value", "data-hud-field": fieldName }
-        : { class: "hud-stat-value" },
-      value
-    )
-  );
+  const valueAttrs = { class: "hud-stat-value" };
+  if (fieldName) {
+    valueAttrs["data-hud-field"] = fieldName;
+  }
+  if (typeof valueRef === "function") {
+    valueAttrs.ref = valueRef;
+  }
+
+  return createElement("div", { class: "hud-stat" }, labelContent, createElement("strong", valueAttrs, value));
 }
 
 function HintChip(label, value) {
@@ -249,7 +262,7 @@ function selectHudSlice(gameState) {
   ];
 }
 
-function HudView({ gameState, nickname, connectionState, onLeaveRoom }) {
+function HudView({ gameState, nickname, connectionState, onLeaveRoom, timeRef }) {
   const localPlayer = findLocalPlayer(gameState, nickname);
   const survivors = gameState.players.filter(player => !player.eliminated).length;
   const phaseText = gameState.phase === "match_over" ? "Match Over" : "Playing";
@@ -277,7 +290,7 @@ function HudView({ gameState, nickname, connectionState, onLeaveRoom }) {
       "div",
       { class: "hud-grid" },
       HudCard("Phase", phaseText),
-      HudCard("Time", formatTime(gameState.elapsedMs), "time"),
+      HudCard("Time", formatTime(gameState.elapsedMs), "time", null, timeRef),
       HudCard("Lives", localPlayer ? String(localPlayer.lives) : "-"),
       HudCard(
         "Bombs",
@@ -415,13 +428,17 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function createGameVisualRuntime({ entityContainer, hudContainer, gameStore, reportFrame }) {
+function createGameVisualRuntime({ itemContainer, entityContainer, gameStore, reportFrame }) {
   const playerAnimations = new Map();
-  const playerNodes = new Map();
+  const playerMotionNodes = new Map();
+  const playerMotionRefs = new Map();
+  const overlayContainers = [itemContainer, entityContainer].filter(Boolean);
+  const ResizeObserverCtor = window.ResizeObserver || globalThis.ResizeObserver;
   let hudTimeNode = null;
   let frameId = null;
   let destroyed = false;
   let boardMetrics = { stepX: 0, stepY: 0 };
+  let resizeObserver = null;
   let elapsedBaseMs = gameStore.getState().elapsedMs;
   let elapsedAnchorMs = performance.now();
   let phase = gameStore.getState().phase;
@@ -461,40 +478,61 @@ function createGameVisualRuntime({ entityContainer, hudContainer, gameStore, rep
     return fallback;
   }
 
-  function measureBoard() {
-    const grid = entityContainer.firstElementChild;
-    if (!grid) {
-      return;
-    }
-
-    const rect = grid.getBoundingClientRect();
-    if (!rect.width || !rect.height) {
-      return;
-    }
-
-    const styles = window.getComputedStyle(grid);
-    const columnGap = parseFloat(styles.columnGap || styles.gap || "0") || 0;
-    const rowGap = parseFloat(styles.rowGap || styles.gap || "0") || 0;
-    const { width, height } = gameStore.getState();
-    const cellWidth = (rect.width - columnGap * Math.max(0, width - 1)) / width;
-    const cellHeight = (rect.height - rowGap * Math.max(0, height - 1)) / height;
-
-    boardMetrics = {
-      stepX: cellWidth + columnGap,
-      stepY: cellHeight + rowGap
-    };
+  function applyOverlayMetrics(cellWidth, cellHeight, stepX, stepY) {
+    overlayContainers.forEach(container => {
+      container.style.setProperty("--board-step-x", `${stepX}px`);
+      container.style.setProperty("--board-step-y", `${stepY}px`);
+      container.style.setProperty("--token-size-x", `${cellWidth}px`);
+      container.style.setProperty("--token-size-y", `${cellHeight}px`);
+    });
   }
 
-  function syncDom() {
-    playerNodes.clear();
-    entityContainer.querySelectorAll("[data-player-id]").forEach(node => {
-      const playerId = node.getAttribute("data-player-id");
-      if (playerId) {
-        playerNodes.set(playerId, node);
+  function updateBoardMetrics(rect = null) {
+    const nextWidth = rect && typeof rect.width === "number"
+      ? rect.width
+      : entityContainer.clientWidth;
+    const nextHeight = rect && typeof rect.height === "number"
+      ? rect.height
+      : entityContainer.clientHeight;
+    if (!nextWidth || !nextHeight) {
+      return;
+    }
+
+    const styles = window.getComputedStyle(entityContainer);
+    const gap = parseFloat(styles.getPropertyValue("--board-gap")) || 0;
+    const { width, height } = gameStore.getState();
+    const cellWidth = (nextWidth - gap * Math.max(0, width - 1)) / width;
+    const cellHeight = (nextHeight - gap * Math.max(0, height - 1)) / height;
+    const stepX = cellWidth + gap;
+    const stepY = cellHeight + gap;
+
+    boardMetrics = {
+      stepX,
+      stepY
+    };
+    applyOverlayMetrics(cellWidth, cellHeight, stepX, stepY);
+  }
+
+  function getPlayerMotionRef(playerId) {
+    if (playerMotionRefs.has(playerId)) {
+      return playerMotionRefs.get(playerId);
+    }
+
+    const ref = node => {
+      if (node) {
+        playerMotionNodes.set(playerId, node);
+        return;
       }
-    });
-    hudTimeNode = hudContainer.querySelector("[data-hud-field='time']");
-    measureBoard();
+
+      playerMotionNodes.delete(playerId);
+    };
+
+    playerMotionRefs.set(playerId, ref);
+    return ref;
+  }
+
+  function setHudTimeRef(node) {
+    hudTimeNode = node;
   }
 
   function syncPlayers(players) {
@@ -556,7 +594,8 @@ function createGameVisualRuntime({ entityContainer, hudContainer, gameStore, rep
     [...playerAnimations.keys()].forEach(playerId => {
       if (!nextIds.has(playerId)) {
         playerAnimations.delete(playerId);
-        playerNodes.delete(playerId);
+        playerMotionNodes.delete(playerId);
+        playerMotionRefs.delete(playerId);
       }
     });
   }
@@ -568,7 +607,7 @@ function createGameVisualRuntime({ entityContainer, hudContainer, gameStore, rep
   }
 
   function applyFrame(now) {
-    playerNodes.forEach((node, playerId) => {
+    playerMotionNodes.forEach((node, playerId) => {
       const entry = playerAnimations.get(playerId);
       if (!entry) {
         return;
@@ -618,18 +657,33 @@ function createGameVisualRuntime({ entityContainer, hudContainer, gameStore, rep
   }
 
   function handleResize() {
-    measureBoard();
+    updateBoardMetrics();
+    applyFrame(performance.now());
   }
 
   syncPlayers(gameStore.getState().players);
   syncClock(gameStore.getState().elapsedMs, gameStore.getState().phase);
-  window.addEventListener("resize", handleResize);
+  updateBoardMetrics();
+  if (ResizeObserverCtor) {
+    resizeObserver = new ResizeObserverCtor(entries => {
+      entries.forEach(entry => {
+        if (entry.target === entityContainer) {
+          updateBoardMetrics(entry.contentRect);
+          applyFrame(performance.now());
+        }
+      });
+    });
+    resizeObserver.observe(entityContainer);
+  } else {
+    window.addEventListener("resize", handleResize);
+  }
   frameId = window.requestAnimationFrame(renderFrame);
 
   return {
+    getPlayerMotionRef,
+    setHudTimeRef,
     syncPlayers,
     syncClock,
-    syncDom,
     renderNow() {
       applyFrame(performance.now());
     },
@@ -639,12 +693,17 @@ function createGameVisualRuntime({ entityContainer, hudContainer, gameStore, rep
       }
 
       destroyed = true;
-      window.removeEventListener("resize", handleResize);
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      } else {
+        window.removeEventListener("resize", handleResize);
+      }
       if (frameId !== null) {
         window.cancelAnimationFrame(frameId);
       }
       playerAnimations.clear();
-      playerNodes.clear();
+      playerMotionNodes.clear();
+      playerMotionRefs.clear();
       hudTimeNode = null;
     }
   };
@@ -744,8 +803,8 @@ export function mountGameRuntime({
   }
 
   const visualRuntime = createGameVisualRuntime({
+    itemContainer,
     entityContainer,
-    hudContainer,
     gameStore,
     reportFrame
   });
@@ -757,9 +816,13 @@ export function mountGameRuntime({
   }
 
   function renderEntities() {
-    render(EntityLayerView(gameStore.getState()), entityContainer);
     visualRuntime.syncPlayers(gameStore.getState().players);
-    visualRuntime.syncDom();
+    render(
+      EntityLayerView(gameStore.getState(), {
+        getPlayerMotionRef: visualRuntime.getPlayerMotionRef
+      }),
+      entityContainer
+    );
     visualRuntime.renderNow();
   }
 
@@ -773,11 +836,11 @@ export function mountGameRuntime({
         gameState: gameStore.getState(),
         nickname: uiStore.getState().nickname,
         connectionState: uiStore.getState().connectionState,
-        onLeaveRoom
+        onLeaveRoom,
+        timeRef: visualRuntime.setHudTimeRef
       }),
       hudContainer
     );
-    visualRuntime.syncDom();
     visualRuntime.renderNow();
   }
 

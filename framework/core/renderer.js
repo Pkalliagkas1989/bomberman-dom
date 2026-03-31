@@ -58,6 +58,30 @@ function getEventName(attrName) {
   return eventName;
 }
 
+function applyElementRef(element, ref) {
+  if (typeof ref === "function") {
+    ref(element);
+  }
+}
+
+function clearElementRef(ref) {
+  if (typeof ref === "function") {
+    ref(null);
+  }
+}
+
+function cleanupRefs(vNode, domNode) {
+  if (isTextVNode(vNode) || !domNode) {
+    return;
+  }
+
+  clearElementRef(vNode.attrs ? vNode.attrs.ref : null);
+
+  vNode.children.forEach((child, index) => {
+    cleanupRefs(child, domNode.childNodes[index]);
+  });
+}
+
 function setElementValue(element, key, value) {
   if (key === "className") {
     element.setAttribute("class", String(value));
@@ -115,9 +139,16 @@ function removeElementValue(element, key) {
 
 function updateAttributes(element, oldAttrs = {}, newAttrs = {}) {
   const listeners = element.__listeners || (element.__listeners = {});
+  const oldRef = oldAttrs.ref;
+  const newRef = newAttrs.ref;
+
+  if (oldRef !== newRef) {
+    clearElementRef(oldRef);
+    applyElementRef(element, newRef);
+  }
 
   for (const key in oldAttrs) {
-    if (key === "key") {
+    if (key === "key" || key === "ref") {
       continue;
     }
 
@@ -139,7 +170,7 @@ function updateAttributes(element, oldAttrs = {}, newAttrs = {}) {
   }
 
   for (const key in newAttrs) {
-    if (key === "key") {
+    if (key === "key" || key === "ref") {
       continue;
     }
 
@@ -203,6 +234,7 @@ function patchNode(parent, domNode, oldVNode, newVNode) {
   if (isTextVNode(oldVNode) || isTextVNode(newVNode)) {
     if (!isTextVNode(oldVNode) || !isTextVNode(newVNode)) {
       const replacement = createDomNode(newVNode);
+      cleanupRefs(oldVNode, domNode);
       parent.replaceChild(replacement, domNode);
       return replacement;
     }
@@ -215,6 +247,7 @@ function patchNode(parent, domNode, oldVNode, newVNode) {
 
   if (oldVNode.tag !== newVNode.tag) {
     const replacement = createDomNode(newVNode);
+    cleanupRefs(oldVNode, domNode);
     parent.replaceChild(replacement, domNode);
     return replacement;
   }
@@ -281,6 +314,7 @@ function patchChildren(parentElement, oldChildren = [], newChildren = []) {
 
     const nodeToRemove = oldDomNodes[index];
     if (nodeToRemove && nodeToRemove.parentNode === parentElement) {
+      cleanupRefs(oldChildren[index], nodeToRemove);
       parentElement.removeChild(nodeToRemove);
     }
   });

@@ -395,6 +395,49 @@ test("render patches keyed children in place and reconciles events", async () =>
   });
 });
 
+test("render wires ref callbacks for mount, change, and removal", async () => {
+  const fakeWindow = new FakeWindow();
+  const fakeDocument = new FakeDocument();
+
+  await withGlobals({ window: fakeWindow, document: fakeDocument }, () => {
+    const container = fakeDocument.createElement("div");
+    const calls = [];
+    const refA = node => {
+      calls.push(["a", node ? node.tagName : null]);
+    };
+    const refB = node => {
+      calls.push(["b", node ? node.tagName : null]);
+    };
+
+    render(createElement("div", { ref: refA }, "A"), container);
+    assert.deepEqual(calls, [["a", "DIV"]]);
+
+    render(createElement("div", { ref: refA }, "A2"), container);
+    assert.deepEqual(calls, [["a", "DIV"]]);
+
+    render(createElement("div", { ref: refB }, "B"), container);
+    assert.deepEqual(calls, [["a", "DIV"], ["a", null], ["b", "DIV"]]);
+
+    render(createElement("span", {}, "C"), container);
+    assert.deepEqual(calls, [["a", "DIV"], ["a", null], ["b", "DIV"], ["b", null]]);
+
+    calls.length = 0;
+
+    render(
+      createElement(
+        "ul",
+        {},
+        createElement("li", { key: "one", ref: refA }, "One")
+      ),
+      container
+    );
+    assert.deepEqual(calls, [["a", "LI"]]);
+
+    render(createElement("ul", {}, createElement("li", { key: "two" }, "Two")), container);
+    assert.deepEqual(calls, [["a", "LI"], ["a", null]]);
+  });
+});
+
 test("createApp batches updates per animation frame and cleans router listeners", async () => {
   const fakeWindow = new FakeWindow();
   const fakeDocument = new FakeDocument();

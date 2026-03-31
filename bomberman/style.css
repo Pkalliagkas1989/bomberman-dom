@@ -600,6 +600,8 @@ input {
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.06),
     0 32px 60px rgba(0, 0, 0, 0.3);
+  contain: layout paint;
+  isolation: isolate;
 }
 
 .board-stage-shell {
@@ -647,6 +649,10 @@ input {
 .board-root-overlay {
   position: absolute;
   inset: var(--stage-padding);
+  --board-step-x: calc(var(--cell-size) + var(--board-gap));
+  --board-step-y: calc(var(--cell-size) + var(--board-gap));
+  --token-size-x: var(--cell-size);
+  --token-size-y: var(--cell-size);
 }
 
 .board-grid {
@@ -667,6 +673,13 @@ input {
   pointer-events: none;
 }
 
+.board-overlay-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .board-cell {
   position: relative;
   border-radius: 0;
@@ -683,6 +696,19 @@ input {
   height: 100%;
 }
 
+.board-token-absolute {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--token-size-x);
+  height: var(--token-size-y);
+  transform: translate3d(
+    calc(var(--grid-x, 0) * var(--board-step-x)),
+    calc(var(--grid-y, 0) * var(--board-step-y)),
+    0
+  );
+}
+
 .block-token {
   border-radius: 0;
   overflow: hidden;
@@ -696,12 +722,15 @@ input {
   z-index: 2;
 }
 
-.player-token {
-  will-change: transform;
+.player-token-anchor.is-local {
+  box-shadow: inset 0 0 0 1px rgba(255, 205, 84, 0.35);
 }
 
-.player-token.is-local {
-  box-shadow: inset 0 0 0 1px rgba(255, 205, 84, 0.35);
+.player-token-motion {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
 }
 
 .tile-floor {
@@ -784,7 +813,7 @@ input {
   background-position: 0% 0%;
 }
 
-.player-token,
+.player-token-motion,
 .bomb-token,
 .explosion-token,
 .powerup-token {
@@ -798,38 +827,38 @@ input {
   animation: none;
 }
 
-.player-token[data-facing="front"] .sprite-player {
+.player-token-motion[data-facing="front"] .sprite-player {
   background-image: var(--asset-player-idle-front);
 }
 
-.player-token[data-facing="back"] .sprite-player {
+.player-token-motion[data-facing="back"] .sprite-player {
   background-image: var(--asset-player-idle-back);
 }
 
-.player-token[data-facing="left"] .sprite-player {
+.player-token-motion[data-facing="left"] .sprite-player {
   background-image: var(--asset-player-idle-left);
 }
 
-.player-token[data-facing="right"] .sprite-player {
+.player-token-motion[data-facing="right"] .sprite-player {
   background-image: var(--asset-player-idle-right);
 }
 
-.player-token.is-moving[data-facing="front"] .sprite-player {
+.player-token-motion.is-moving[data-facing="front"] .sprite-player {
   background-image: var(--asset-player-walk-front);
   animation: sprite-strip-4 420ms steps(1) infinite;
 }
 
-.player-token.is-moving[data-facing="back"] .sprite-player {
+.player-token-motion.is-moving[data-facing="back"] .sprite-player {
   background-image: var(--asset-player-walk-back);
   animation: sprite-strip-4 420ms steps(1) infinite;
 }
 
-.player-token.is-moving[data-facing="left"] .sprite-player {
+.player-token-motion.is-moving[data-facing="left"] .sprite-player {
   background-image: var(--asset-player-walk-left);
   animation: sprite-strip-4 420ms steps(1) infinite;
 }
 
-.player-token.is-moving[data-facing="right"] .sprite-player {
+.player-token-motion.is-moving[data-facing="right"] .sprite-player {
   background-image: var(--asset-player-walk-right);
   animation: sprite-strip-4 420ms steps(1) infinite;
 }
@@ -847,12 +876,12 @@ input {
   transform: scale(1.1);
 }
 
-.player-token .sprite-player-shielded::before {
+.player-token-motion .sprite-player-shielded::before {
   opacity: 0.95;
   animation: sparks-strip 260ms steps(1) infinite;
 }
 
-.player-token .sprite-player-down {
+.player-token-motion .sprite-player-down {
   background-image: var(--asset-player-death);
   background-size: 400% 100%;
   animation: sprite-strip-4 680ms steps(1) infinite;
