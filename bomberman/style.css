@@ -690,16 +690,18 @@ input {
 
 .item-token {
   z-index: 1;
-  will-change: transform;
 }
 
 .entity-token {
   z-index: 2;
+}
+
+.player-token {
   will-change: transform;
 }
 
 .player-token.is-local {
-  filter: drop-shadow(0 0 12px rgba(255, 205, 84, 0.28));
+  box-shadow: inset 0 0 0 1px rgba(255, 205, 84, 0.35);
 }
 
 .tile-floor {
@@ -737,7 +739,6 @@ input {
   background-size: 300% 300%;
   background-position: var(--tile-x, 0%) var(--tile-y, 0%);
   image-rendering: pixelated;
-  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.16));
 }
 
 .sprite {
@@ -752,23 +753,16 @@ input {
   background-image: var(--asset-bomb);
   background-size: 300% 300%;
   animation: bomb-grid-cycle 920ms steps(1) infinite, bomb-pulse 920ms ease-in-out infinite;
-  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.28));
 }
 
 .sprite-powerup {
   inset: 15%;
   border-radius: 8px;
-  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.28));
-  animation: powerup-hover 980ms ease-in-out infinite alternate;
+  animation: none;
 }
 
 .sprite-powerup::before {
-  content: "";
-  position: absolute;
-  inset: -14%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 248, 214, 0.18), rgba(255, 248, 214, 0));
-  opacity: 0.9;
+  display: none;
 }
 
 .sprite-powerup-bombs {
@@ -781,7 +775,7 @@ input {
   inset: 20%;
   background-image: var(--asset-flame-powerup);
   background-size: 200% 100%;
-  animation: sparks-strip 260ms steps(1) infinite, powerup-hover 980ms ease-in-out infinite alternate;
+  animation: none;
 }
 
 .sprite-powerup-speed {
@@ -801,7 +795,7 @@ input {
   inset: 4%;
   background-size: 400% 100%;
   background-position: 0% 0%;
-  animation: sprite-strip-4 1100ms steps(1) infinite;
+  animation: none;
 }
 
 .player-token[data-facing="front"] .sprite-player {
@@ -822,22 +816,22 @@ input {
 
 .player-token.is-moving[data-facing="front"] .sprite-player {
   background-image: var(--asset-player-walk-front);
-  animation-duration: 420ms;
+  animation: sprite-strip-4 420ms steps(1) infinite;
 }
 
 .player-token.is-moving[data-facing="back"] .sprite-player {
   background-image: var(--asset-player-walk-back);
-  animation-duration: 420ms;
+  animation: sprite-strip-4 420ms steps(1) infinite;
 }
 
 .player-token.is-moving[data-facing="left"] .sprite-player {
   background-image: var(--asset-player-walk-left);
-  animation-duration: 420ms;
+  animation: sprite-strip-4 420ms steps(1) infinite;
 }
 
 .player-token.is-moving[data-facing="right"] .sprite-player {
   background-image: var(--asset-player-walk-right);
-  animation-duration: 420ms;
+  animation: sprite-strip-4 420ms steps(1) infinite;
 }
 
 .sprite-player::before {
