@@ -11,6 +11,7 @@ import {
   createInitialGameState,
   placeBomb
 } from "../bomberman/game.js";
+import { applyGameSnapshot, gameStore, resetGameState } from "../bomberman/state/gameStore.js";
 
 test("createBoard keeps player and enemy spawn lanes open", () => {
   const board = createBoard();
@@ -101,4 +102,65 @@ test("advanceGameState detonates bombs, destroys bricks, and chains nearby bombs
   assert.equal(nextState.phase, "won");
   assert.equal(nextState.stats.bricksDestroyed, 1);
   assert.equal(nextState.stats.enemiesDefeated, 1);
+});
+
+test("applyGameSnapshot preserves references for unchanged gameplay slices", () => {
+  resetGameState();
+
+  try {
+    const initialState = gameStore.getState();
+    const snapshot = {
+      width: initialState.width,
+      height: initialState.height,
+      phase: "playing",
+      elapsedMs: 1250,
+      board: initialState.board.map(row => row.slice()),
+      players: [
+        {
+          id: "p1",
+          nickname: "Alpha",
+          slot: 1,
+          x: 1,
+          y: 1,
+          lives: 3,
+          alive: true,
+          eliminated: false,
+          bombLimit: 1,
+          blastRadius: 2,
+          moveIntervalMs: 140,
+          speedLevel: 0,
+          shielded: false
+        }
+      ],
+      bombs: [{ id: "bomb-1", x: 2, y: 1, ownerId: "p1" }],
+      explosions: [{ x: 3, y: 1 }],
+      powerUps: [{ id: "powerup-1", type: "bombs", x: 4, y: 1 }],
+      winnerId: null,
+      winnerNickname: null
+    };
+
+    applyGameSnapshot(snapshot, "Alpha");
+    const firstAppliedState = gameStore.getState();
+
+    applyGameSnapshot(
+      {
+        ...snapshot,
+        board: snapshot.board.map(row => row.slice()),
+        players: snapshot.players.map(player => ({ ...player })),
+        bombs: snapshot.bombs.map(bomb => ({ ...bomb })),
+        explosions: snapshot.explosions.map(explosion => ({ ...explosion })),
+        powerUps: snapshot.powerUps.map(powerUp => ({ ...powerUp }))
+      },
+      "Alpha"
+    );
+    const secondAppliedState = gameStore.getState();
+
+    assert.equal(secondAppliedState.board, firstAppliedState.board);
+    assert.equal(secondAppliedState.players, firstAppliedState.players);
+    assert.equal(secondAppliedState.bombs, firstAppliedState.bombs);
+    assert.equal(secondAppliedState.explosions, firstAppliedState.explosions);
+    assert.equal(secondAppliedState.powerUps, firstAppliedState.powerUps);
+  } finally {
+    resetGameState();
+  }
 });

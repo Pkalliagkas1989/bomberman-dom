@@ -1,14 +1,16 @@
 import { createApp, createInputManager } from "../framework/framework.js";
 import {
+  GAME_BOMB_ROOT_ID,
   GAME_DEBUG_ROOT_ID,
-  mountChatRuntime,
-  mountGameRuntime,
   GAME_BLOCK_ROOT_ID,
-  GAME_ENTITY_ROOT_ID,
+  GAME_EFFECT_ROOT_ID,
   GAME_HUD_ROOT_ID,
   GAME_ITEM_ROOT_ID,
+  GAME_PLAYER_ROOT_ID,
   GAME_TERRAIN_ROOT_ID,
-  SHARED_CHAT_ROOT_ID
+  SHARED_CHAT_ROOT_ID,
+  mountChatRuntime,
+  mountGameRuntime
 } from "./layers.js";
 import { createDiagnosticsController } from "./debug/diagnostics.js";
 import { createBombermanSocketClient } from "./network/socketClient.js";
@@ -451,12 +453,24 @@ function syncScreenRuntime() {
     const terrainContainer = document.getElementById(GAME_TERRAIN_ROOT_ID);
     const blockContainer = document.getElementById(GAME_BLOCK_ROOT_ID);
     const itemContainer = document.getElementById(GAME_ITEM_ROOT_ID);
-    const entityContainer = document.getElementById(GAME_ENTITY_ROOT_ID);
+    const playerContainer = document.getElementById(GAME_PLAYER_ROOT_ID);
+    const bombContainer = document.getElementById(GAME_BOMB_ROOT_ID);
+    const effectContainer = document.getElementById(GAME_EFFECT_ROOT_ID);
     const hudContainer = document.getElementById(GAME_HUD_ROOT_ID);
     const debugContainer = document.getElementById(GAME_DEBUG_ROOT_ID);
     const chatContainer = document.getElementById(SHARED_CHAT_ROOT_ID);
 
-    if (!terrainContainer || !blockContainer || !itemContainer || !entityContainer || !hudContainer || !debugContainer || !chatContainer) {
+    if (
+      !terrainContainer
+      || !blockContainer
+      || !itemContainer
+      || !playerContainer
+      || !bombContainer
+      || !effectContainer
+      || !hudContainer
+      || !debugContainer
+      || !chatContainer
+    ) {
       queueRuntimeSync();
       return;
     }
@@ -465,7 +479,9 @@ function syncScreenRuntime() {
       terrainContainer,
       blockContainer,
       itemContainer,
-      entityContainer,
+      playerContainer,
+      bombContainer,
+      effectContainer,
       hudContainer,
       debugContainer,
       chatContainer,

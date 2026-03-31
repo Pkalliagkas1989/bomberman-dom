@@ -5,7 +5,9 @@ import { POWER_UP_TYPES } from "./powerUps.js";
 export const GAME_TERRAIN_ROOT_ID = "bomberman-game-terrain-root";
 export const GAME_BLOCK_ROOT_ID = "bomberman-game-block-root";
 export const GAME_ITEM_ROOT_ID = "bomberman-game-item-root";
-export const GAME_ENTITY_ROOT_ID = "bomberman-game-entity-root";
+export const GAME_PLAYER_ROOT_ID = "bomberman-game-player-root";
+export const GAME_BOMB_ROOT_ID = "bomberman-game-bomb-root";
+export const GAME_EFFECT_ROOT_ID = "bomberman-game-effect-root";
 export const GAME_HUD_ROOT_ID = "bomberman-game-hud-root";
 export const GAME_DEBUG_ROOT_ID = "bomberman-game-debug-root";
 export const SHARED_CHAT_ROOT_ID = "bomberman-shared-chat-root";
@@ -124,8 +126,8 @@ function playerSpriteClass(player) {
   return className;
 }
 
-function EntityLayerView(gameState, { getPlayerMotionRef } = {}) {
-  const entities = [];
+function PlayerLayerView(gameState, { getPlayerMotionRef } = {}) {
+  const players = [];
 
   gameState.players.forEach(player => {
     const motionAttrs = {
@@ -138,7 +140,7 @@ function EntityLayerView(gameState, { getPlayerMotionRef } = {}) {
       motionAttrs.ref = getPlayerMotionRef(player.id);
     }
 
-    entities.push(
+    players.push(
       createElement(
         "div",
         {
@@ -157,8 +159,14 @@ function EntityLayerView(gameState, { getPlayerMotionRef } = {}) {
     );
   });
 
+  return createElement("div", { class: "board-layer board-overlay-layer board-layer-players" }, ...players);
+}
+
+function BombLayerView(gameState) {
+  const bombs = [];
+
   gameState.bombs.forEach(bomb => {
-    entities.push(
+    bombs.push(
       createElement(
         "div",
         {
@@ -171,8 +179,14 @@ function EntityLayerView(gameState, { getPlayerMotionRef } = {}) {
     );
   });
 
+  return createElement("div", { class: "board-layer board-overlay-layer board-layer-bombs" }, ...bombs);
+}
+
+function ExplosionLayerView(gameState) {
+  const explosions = [];
+
   gameState.explosions.forEach(explosion => {
-    entities.push(
+    explosions.push(
       createElement(
         "div",
         {
@@ -185,7 +199,7 @@ function EntityLayerView(gameState, { getPlayerMotionRef } = {}) {
     );
   });
 
-  return createElement("div", { class: "board-layer board-overlay-layer board-layer-entities" }, ...entities);
+  return createElement("div", { class: "board-layer board-overlay-layer board-layer-effects" }, ...explosions);
 }
 
 function ItemLayerView(gameState) {
@@ -428,11 +442,11 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function createGameVisualRuntime({ itemContainer, entityContainer, gameStore, reportFrame }) {
+function createGameVisualRuntime({ overlayContainers = [], measurementContainer, gameStore, reportFrame }) {
   const playerAnimations = new Map();
   const playerMotionNodes = new Map();
   const playerMotionRefs = new Map();
-  const overlayContainers = [itemContainer, entityContainer].filter(Boolean);
+  const sizedOverlayContainers = overlayContainers.filter(Boolean);
   const ResizeObserverCtor = window.ResizeObserver || globalThis.ResizeObserver;
   let hudTimeNode = null;
   let frameId = null;
@@ -479,7 +493,7 @@ function createGameVisualRuntime({ itemContainer, entityContainer, gameStore, re
   }
 
   function applyOverlayMetrics(cellWidth, cellHeight, stepX, stepY) {
-    overlayContainers.forEach(container => {
+    sizedOverlayContainers.forEach(container => {
       container.style.setProperty("--board-step-x", `${stepX}px`);
       container.style.setProperty("--board-step-y", `${stepY}px`);
       container.style.setProperty("--token-size-x", `${cellWidth}px`);
@@ -490,15 +504,15 @@ function createGameVisualRuntime({ itemContainer, entityContainer, gameStore, re
   function updateBoardMetrics(rect = null) {
     const nextWidth = rect && typeof rect.width === "number"
       ? rect.width
-      : entityContainer.clientWidth;
+      : measurementContainer.clientWidth;
     const nextHeight = rect && typeof rect.height === "number"
       ? rect.height
-      : entityContainer.clientHeight;
+      : measurementContainer.clientHeight;
     if (!nextWidth || !nextHeight) {
       return;
     }
 
-    const styles = window.getComputedStyle(entityContainer);
+    const styles = window.getComputedStyle(measurementContainer);
     const gap = parseFloat(styles.getPropertyValue("--board-gap")) || 0;
     const { width, height } = gameStore.getState();
     const cellWidth = (nextWidth - gap * Math.max(0, width - 1)) / width;
@@ -667,13 +681,13 @@ function createGameVisualRuntime({ itemContainer, entityContainer, gameStore, re
   if (ResizeObserverCtor) {
     resizeObserver = new ResizeObserverCtor(entries => {
       entries.forEach(entry => {
-        if (entry.target === entityContainer) {
+        if (entry.target === measurementContainer) {
           updateBoardMetrics(entry.contentRect);
           applyFrame(performance.now());
         }
       });
     });
-    resizeObserver.observe(entityContainer);
+    resizeObserver.observe(measurementContainer);
   } else {
     window.addEventListener("resize", handleResize);
   }
@@ -785,7 +799,9 @@ export function mountGameRuntime({
   terrainContainer,
   blockContainer,
   itemContainer,
-  entityContainer,
+  playerContainer,
+  bombContainer,
+  effectContainer,
   hudContainer,
   debugContainer,
   chatContainer,
@@ -798,13 +814,22 @@ export function mountGameRuntime({
   onSend,
   onLeaveRoom
 }) {
-  if (!terrainContainer || !blockContainer || !itemContainer || !entityContainer || !hudContainer || !chatContainer) {
+  if (
+    !terrainContainer
+    || !blockContainer
+    || !itemContainer
+    || !playerContainer
+    || !bombContainer
+    || !effectContainer
+    || !hudContainer
+    || !chatContainer
+  ) {
     return null;
   }
 
   const visualRuntime = createGameVisualRuntime({
-    itemContainer,
-    entityContainer,
+    overlayContainers: [itemContainer, playerContainer, bombContainer, effectContainer],
+    measurementContainer: playerContainer,
     gameStore,
     reportFrame
   });
@@ -815,15 +840,23 @@ export function mountGameRuntime({
     render(BlockLayerView(gameStore.getState()), blockContainer);
   }
 
-  function renderEntities() {
+  function renderPlayers() {
     visualRuntime.syncPlayers(gameStore.getState().players);
     render(
-      EntityLayerView(gameStore.getState(), {
+      PlayerLayerView(gameStore.getState(), {
         getPlayerMotionRef: visualRuntime.getPlayerMotionRef
       }),
-      entityContainer
+      playerContainer
     );
     visualRuntime.renderNow();
+  }
+
+  function renderBombs() {
+    render(BombLayerView(gameStore.getState()), bombContainer);
+  }
+
+  function renderEffects() {
+    render(ExplosionLayerView(gameStore.getState()), effectContainer);
   }
 
   function renderItems() {
@@ -860,17 +893,26 @@ export function mountGameRuntime({
 
   renderBlocks();
   renderItems();
-  renderEntities();
+  renderPlayers();
+  renderBombs();
+  renderEffects();
   renderHud();
 
   const unsubscribeBlocks = gameStore.subscribe(
     state => state.board,
     renderBlocks
   );
-  const unsubscribeEntities = gameStore.subscribe(
-    state => [state.players, state.bombs, state.explosions],
-    renderEntities,
-    { equalityFn: sameRenderSlice }
+  const unsubscribePlayers = gameStore.subscribe(
+    state => state.players,
+    renderPlayers
+  );
+  const unsubscribeBombs = gameStore.subscribe(
+    state => state.bombs,
+    renderBombs
+  );
+  const unsubscribeEffects = gameStore.subscribe(
+    state => state.explosions,
+    renderEffects
   );
   const unsubscribeItems = gameStore.subscribe(
     state => state.powerUps,
@@ -899,7 +941,9 @@ export function mountGameRuntime({
     destroy() {
       unsubscribeBlocks();
       unsubscribeItems();
-      unsubscribeEntities();
+      unsubscribePlayers();
+      unsubscribeBombs();
+      unsubscribeEffects();
       unsubscribeHud();
       unsubscribeClock();
       unsubscribeNickname();
@@ -909,7 +953,9 @@ export function mountGameRuntime({
       clearContainer(terrainContainer);
       clearContainer(blockContainer);
       clearContainer(itemContainer);
-      clearContainer(entityContainer);
+      clearContainer(playerContainer);
+      clearContainer(bombContainer);
+      clearContainer(effectContainer);
       clearContainer(hudContainer);
     }
   };

@@ -2,9 +2,11 @@ import { createElement } from "../framework/framework.js";
 import {
   GAME_BLOCK_ROOT_ID,
   GAME_DEBUG_ROOT_ID,
-  GAME_ENTITY_ROOT_ID,
+  GAME_BOMB_ROOT_ID,
+  GAME_EFFECT_ROOT_ID,
   GAME_HUD_ROOT_ID,
   GAME_ITEM_ROOT_ID,
+  GAME_PLAYER_ROOT_ID,
   GAME_TERRAIN_ROOT_ID,
   SHARED_CHAT_ROOT_ID
 } from "./layers.js";
@@ -303,7 +305,9 @@ export function GameScreen({ uiState, onLeaveRoom }) {
           createElement("div", { id: GAME_TERRAIN_ROOT_ID, class: "board-root board-root-terrain" }),
           createElement("div", { id: GAME_BLOCK_ROOT_ID, class: "board-root board-root-overlay" }),
           createElement("div", { id: GAME_ITEM_ROOT_ID, class: "board-root board-root-overlay" }),
-          createElement("div", { id: GAME_ENTITY_ROOT_ID, class: "board-root board-root-overlay" })
+          createElement("div", { id: GAME_PLAYER_ROOT_ID, class: "board-root board-root-overlay" }),
+          createElement("div", { id: GAME_BOMB_ROOT_ID, class: "board-root board-root-overlay" }),
+          createElement("div", { id: GAME_EFFECT_ROOT_ID, class: "board-root board-root-overlay" })
         )
       )
     ),
