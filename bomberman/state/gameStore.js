@@ -115,6 +115,10 @@ function reconcileEntries(previousEntries, incomingEntries, { getKey, mapIncomin
 
 export function applyGameSnapshot(snapshot, localNickname = "") {
   const currentState = gameStore.getState();
+  const nextWidth = typeof snapshot.width === "number" ? snapshot.width : currentState.width;
+  const nextHeight = typeof snapshot.height === "number" ? snapshot.height : currentState.height;
+  const nextPhase = snapshot.phase || currentState.phase;
+  const nextElapsedMs = typeof snapshot.elapsedMs === "number" ? snapshot.elapsedMs : currentState.elapsedMs;
   const nextBoard = Array.isArray(snapshot.board) && sameBoard(currentState.board, snapshot.board)
     ? currentState.board
     : (Array.isArray(snapshot.board) ? snapshot.board : currentState.board);
@@ -141,22 +145,40 @@ export function applyGameSnapshot(snapshot, localNickname = "") {
     mapIncoming: powerUp => powerUp,
     areEqual: samePowerUp
   });
+  const nextWinnerId = Object.prototype.hasOwnProperty.call(snapshot, "winnerId")
+    ? snapshot.winnerId
+    : currentState.winnerId;
+  const nextWinnerNickname = Object.prototype.hasOwnProperty.call(snapshot, "winnerNickname")
+    ? snapshot.winnerNickname
+    : currentState.winnerNickname;
+
+  if (
+    currentState.width === nextWidth
+    && currentState.height === nextHeight
+    && currentState.phase === nextPhase
+    && currentState.elapsedMs === nextElapsedMs
+    && currentState.board === nextBoard
+    && currentState.players === nextPlayers
+    && currentState.bombs === nextBombs
+    && currentState.explosions === nextExplosions
+    && currentState.powerUps === nextPowerUps
+    && currentState.winnerId === nextWinnerId
+    && currentState.winnerNickname === nextWinnerNickname
+  ) {
+    return;
+  }
 
   gameStore.setState({
-    width: typeof snapshot.width === "number" ? snapshot.width : currentState.width,
-    height: typeof snapshot.height === "number" ? snapshot.height : currentState.height,
-    phase: snapshot.phase || currentState.phase,
-    elapsedMs: typeof snapshot.elapsedMs === "number" ? snapshot.elapsedMs : currentState.elapsedMs,
+    width: nextWidth,
+    height: nextHeight,
+    phase: nextPhase,
+    elapsedMs: nextElapsedMs,
     board: nextBoard,
     players: nextPlayers,
     bombs: nextBombs,
     explosions: nextExplosions,
     powerUps: nextPowerUps,
-    winnerId: Object.prototype.hasOwnProperty.call(snapshot, "winnerId")
-      ? snapshot.winnerId
-      : currentState.winnerId,
-    winnerNickname: Object.prototype.hasOwnProperty.call(snapshot, "winnerNickname")
-      ? snapshot.winnerNickname
-      : currentState.winnerNickname
+    winnerId: nextWinnerId,
+    winnerNickname: nextWinnerNickname
   });
 }

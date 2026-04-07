@@ -113,6 +113,12 @@ input {
   width: min(1520px, calc(100% - 32px));
 }
 
+.screen-shell-game .panel-card,
+.screen-shell-game .hero-card,
+.screen-shell-game .stage-panel {
+  backdrop-filter: none;
+}
+
 .screen-grid-layout-game {
   grid-template-columns: minmax(250px, 0.58fr) minmax(0, 1.5fr) minmax(280px, 0.62fr);
 }
@@ -290,7 +296,10 @@ input {
   border-radius: 16px;
   color: var(--text);
   background: rgba(255, 255, 255, 0.04);
-  transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+  transition: transform 120ms ease, border-color 120ms ease;
+  will-change: transform;
+  transform: translateZ(0);
+  contain: paint;
 }
 
 .text-input::placeholder {
@@ -299,7 +308,7 @@ input {
 
 .text-input:hover {
   border-color: rgba(255, 220, 163, 0.22);
-  background: rgba(255, 255, 255, 0.055);
+  transform: translateY(-1px);
 }
 
 .text-input:focus {
@@ -308,7 +317,7 @@ input {
 }
 
 .text-input:focus-visible {
-  box-shadow: 0 0 0 4px rgba(243, 191, 84, 0.1);
+  transform: translateY(-1px);
 }
 
 .hero-input {
@@ -375,12 +384,27 @@ input {
 
 .primary-btn,
 .secondary-btn {
+  position: relative;
+  overflow: hidden;
   border: 0;
   border-radius: 16px;
   padding: 12px 18px;
   color: var(--text);
-  transition: transform 120ms ease, box-shadow 120ms ease, background 120ms ease;
+  transition: transform 120ms ease;
+  will-change: transform;
+  transform: translateZ(0);
+  contain: paint;
   cursor: pointer;
+}
+
+.primary-btn::after,
+.secondary-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
 }
 
 .primary-btn {
@@ -388,9 +412,17 @@ input {
   box-shadow: inset 0 0 0 1px rgba(255, 215, 140, 0.2);
 }
 
+.primary-btn::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 188, 66, 0.08));
+}
+
 .secondary-btn {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.04));
   box-shadow: inset 0 0 0 1px rgba(255, 220, 163, 0.1);
+}
+
+.secondary-btn::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03));
 }
 
 .primary-btn:active,
@@ -403,16 +435,9 @@ input {
   transform: translateY(-1px);
 }
 
-.primary-btn:hover {
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 215, 140, 0.24),
-    0 10px 24px rgba(219, 106, 46, 0.16);
-}
-
-.secondary-btn:hover {
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 220, 163, 0.18),
-    0 10px 20px rgba(0, 0, 0, 0.12);
+.primary-btn:hover::after,
+.secondary-btn:hover::after {
+  opacity: 1;
 }
 
 .primary-btn:focus-visible,
@@ -732,6 +757,7 @@ input {
 .entity-token {
   z-index: 2;
   contain: paint;
+  will-change: transform;
 }
 
 .player-token-anchor.is-local {
@@ -743,6 +769,7 @@ input {
   position: relative;
   width: 100%;
   height: 100%;
+  transform: translateZ(0);
 }
 
 .tile-floor {
@@ -786,6 +813,8 @@ input {
   background-image: var(--asset-bomb);
   background-size: 300% 300%;
   animation: bomb-grid-cycle 920ms steps(1) infinite, bomb-pulse 920ms ease-in-out infinite;
+  will-change: transform, background-position;
+  transform: translateZ(0);
 }
 
 .sprite-powerup {
@@ -827,6 +856,10 @@ input {
 
 .player-token-motion.is-moving {
   will-change: transform;
+}
+
+.player-token-motion.is-moving .sprite-player {
+  will-change: background-position;
 }
 
 .sprite-player {
@@ -887,6 +920,7 @@ input {
 .player-token-motion .sprite-player-shielded::before {
   opacity: 0.8;
   animation: sparks-strip 260ms steps(1) infinite;
+  will-change: opacity, background-position;
 }
 
 .player-token-motion .sprite-player-down {
@@ -916,6 +950,7 @@ input {
   background-image: url("./assets/enemies/bat/fly-front.png");
   background-size: 300% 100%;
   animation: enemy-bat-fly 360ms steps(1) infinite;
+  will-change: background-position;
 }
 
 .sprite-explosion {
@@ -924,6 +959,8 @@ input {
   background-size: 300% 200%;
   opacity: 0.92;
   animation: explosion-grid-cycle 280ms steps(1) infinite;
+  will-change: opacity, background-position;
+  transform: translateZ(0);
 }
 
 .hud-panel {

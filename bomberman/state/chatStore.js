@@ -45,7 +45,12 @@ export function resetChatState() {
 }
 
 export function setChatDraft(draft) {
-  chatStore.setState({ draft });
+  const nextDraft = String(draft ?? "");
+  if (chatStore.getState().draft === nextDraft) {
+    return;
+  }
+
+  chatStore.setState({ draft: nextDraft });
 }
 
 export function appendServerChatMessage(message) {
