@@ -119,12 +119,16 @@ input {
 
 .screen-sidebar-chat {
   max-height: 100vh;
+  content-visibility: auto;
+  contain-intrinsic-size: 700px;
 }
 
 .screen-sidebar-hud {
   max-height: 100vh;
   overflow-y: auto;
   scrollbar-gutter: stable;
+  content-visibility: auto;
+  contain-intrinsic-size: 760px;
 }
 
 .screen-sidebar {
@@ -147,6 +151,7 @@ input {
     linear-gradient(135deg, rgba(255, 255, 255, 0.02), transparent 48%);
   box-shadow: var(--shadow);
   backdrop-filter: blur(10px);
+  contain: layout paint style;
 }
 
 .hero-card::after,
@@ -439,6 +444,7 @@ input {
   border-radius: 18px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
   border: 1px solid rgba(255, 255, 255, 0.05);
+  contain: paint;
 }
 
 .slot-grid {
@@ -503,15 +509,15 @@ input {
 }
 
 .slot-card-2::before {
-  filter: hue-rotate(98deg) saturate(0.96);
+  opacity: 0.84;
 }
 
 .slot-card-3::before {
-  filter: hue-rotate(-42deg) saturate(1.12);
+  opacity: 0.78;
 }
 
 .slot-card-4::before {
-  filter: hue-rotate(170deg) saturate(1.08);
+  opacity: 0.72;
 }
 
 .slot-label,
@@ -654,7 +660,7 @@ input {
   --board-step-y: calc(var(--cell-size) + var(--board-gap));
   --token-size-x: var(--cell-size);
   --token-size-y: var(--cell-size);
-  contain: paint;
+  contain: layout paint;
   pointer-events: none;
 }
 
@@ -748,13 +754,7 @@ input {
 }
 
 .tile-floor::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 42%),
-    linear-gradient(180deg, transparent 62%, rgba(0, 0, 0, 0.18));
-  opacity: 0.15;
+  content: none;
 }
 
 .tile-wall {
@@ -763,9 +763,7 @@ input {
   background-size: 300% 100%;
   background-position: var(--tile-x, 0%) 0%;
   image-rendering: pixelated;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
-    0 2px 6px rgba(0, 0, 0, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
 }
 
 .tile-brick {
@@ -824,6 +822,7 @@ input {
 .explosion-token,
 .powerup-token {
   transform-origin: center center;
+  contain: paint;
 }
 
 .player-token-motion.is-moving {
@@ -897,16 +896,19 @@ input {
   opacity: 0.72;
 }
 
-.player-slot-2 {
-  filter: hue-rotate(98deg) saturate(0.96);
+.player-token-anchor.player-token-slot-2 {
+  outline: 1px solid rgba(153, 227, 144, 0.32);
+  outline-offset: -1px;
 }
 
-.player-slot-3 {
-  filter: hue-rotate(-42deg) saturate(1.12);
+.player-token-anchor.player-token-slot-3 {
+  outline: 1px solid rgba(255, 160, 124, 0.34);
+  outline-offset: -1px;
 }
 
-.player-slot-4 {
-  filter: hue-rotate(170deg) saturate(1.08);
+.player-token-anchor.player-token-slot-4 {
+  outline: 1px solid rgba(143, 204, 255, 0.34);
+  outline-offset: -1px;
 }
 
 .sprite-enemy {
@@ -927,6 +929,7 @@ input {
 .hud-panel {
   display: grid;
   gap: 16px;
+  contain: layout paint;
 }
 
 .hint-strip {
@@ -965,11 +968,13 @@ input {
   display: grid;
   gap: 16px;
   grid-template-rows: auto auto auto auto minmax(180px, 1fr) auto;
+  contain: layout paint;
 }
 
 .diagnostics-panel {
   display: grid;
   gap: 12px;
+  contain: layout paint;
 }
 
 .diagnostics-panel.is-hidden {
@@ -1009,6 +1014,7 @@ input {
   max-height: 340px;
   overflow-y: auto;
   padding: 2px 6px 2px 0;
+  contain: paint;
 }
 
 .chat-message {

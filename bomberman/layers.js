@@ -113,7 +113,7 @@ function powerUpSpriteClass(powerUp) {
 }
 
 function playerSpriteClass(player) {
-  let className = `sprite sprite-player player-slot-${player.slot || 1}`;
+  let className = "sprite sprite-player";
 
   if (!player.alive || player.eliminated) {
     className += " sprite-player-down";
@@ -146,8 +146,8 @@ function PlayerLayerView(gameState, { getPlayerMotionRef } = {}) {
         {
           key: `player-${player.id}`,
           class: player.isLocal
-            ? "board-token board-token-absolute entity-token player-token-anchor is-local"
-            : "board-token board-token-absolute entity-token player-token-anchor",
+            ? `board-token board-token-absolute entity-token player-token-anchor player-token-slot-${player.slot || 1} is-local`
+            : `board-token board-token-absolute entity-token player-token-anchor player-token-slot-${player.slot || 1}`,
           style: absoluteTokenStyle(player.x, player.y)
         },
         createElement(
@@ -354,7 +354,7 @@ function ChatMessageView(message) {
   );
 }
 
-function ChatPanelView({ title, hint, nickname, chatState, onDraftChange, onSend }) {
+function ChatPanelView({ title, hint, nickname, chatState, onDraftChange, onSend, inputRef = null }) {
   return createElement(
     "section",
     { class: "panel-card chat-panel" },
@@ -382,6 +382,7 @@ function ChatPanelView({ title, hint, nickname, chatState, onDraftChange, onSend
         class: "text-input chat-input",
         value: chatState.draft,
         placeholder: nickname ? `Message as ${nickname}` : "Type a message",
+        ref: inputRef,
         onInput: event => onDraftChange(event.target.value)
       }),
       createElement(
@@ -738,6 +739,8 @@ export function mountChatRuntime({
     };
   }
 
+  let inputNode = null;
+
   function renderChat() {
     render(
       ChatPanelView({
@@ -745,6 +748,9 @@ export function mountChatRuntime({
         hint,
         nickname: uiStore.getState().nickname,
         chatState: chatStore.getState(),
+        inputRef: node => {
+          inputNode = node;
+        },
         onDraftChange,
         onSend
       }),
@@ -755,9 +761,17 @@ export function mountChatRuntime({
   renderChat();
 
   const unsubscribeChat = chatStore.subscribe(
-    state => [state.messages, state.draft],
+    state => state.messages,
     renderChat,
-    { equalityFn: sameRenderSlice }
+    { equalityFn: Object.is }
+  );
+  const unsubscribeDraft = chatStore.subscribe(
+    state => state.draft,
+    draft => {
+      if (inputNode && inputNode.value !== draft) {
+        inputNode.value = draft;
+      }
+    }
   );
   const unsubscribeNickname = uiStore.subscribe(
     state => state.nickname,
@@ -767,8 +781,10 @@ export function mountChatRuntime({
   return {
     destroy() {
       unsubscribeChat();
+      unsubscribeDraft();
       unsubscribeNickname();
       clearContainer(container);
+      inputNode = null;
     }
   };
 }
